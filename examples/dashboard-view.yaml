@@ -1,0 +1,289 @@
+# Example Home Assistant Dashboard View
+# Combines Network Topology Card + Server Rack Card with automatic cross-card hover sync
+# and responsive stacking (side-by-side on wide screens, stacked vertically on tablet/mobile).
+
+title: Homelab Infrastructure
+path: homelab-infra
+type: panel
+icon: mdi:server-network
+cards:
+  - type: horizontal-stack
+    cards:
+      - type: custom:network-topology-card
+        title: Home Network Topology
+        subtitle: Homelab · live switch, Wi-Fi, UPS & VLAN telemetry
+        theme: dark
+        animate: true
+        vlan_columns: 4
+        rack_power_entity: sensor.rack_power
+        bus_labels:
+          left: Server trunks
+          right: Edge & Wi-Fi VLANs
+        wan:
+          name: ISP Fiber / Cable
+          subtitle: WAN Uplink · 1 Gbps
+          ping_entity: binary_sensor.ping_wan
+          lines:
+            - ["Primary ISP · DHCP / Static", ""]
+        gateway:
+          id: gateway
+          name: Gateway Router
+          model: OPNsense / Firewall
+          ip: 192.168.10.1
+          ping_entity: binary_sensor.ping_gateway
+          lines:
+            - ["Inter-VLAN routing · Firewall", ""]
+            - ["10G SFP+ trunk → Core-Switch", ""]
+        core:
+          id: core
+          name: Core-Switch
+          model: Managed 10G Core Switch
+          ip: 192.168.10.2
+          entities:
+            state: sensor.core_switch_state
+            cpu: sensor.core_switch_cpu_utilization
+            mem: sensor.core_switch_memory_utilization
+            temp: sensor.core_switch_temperature
+            uptime: sensor.core_switch_uptime
+        switches:
+          - id: agg
+            name: Agg-Switch
+            model: 24-Port Managed Switch
+            ip: 192.168.10.3
+            uplink_from: core
+            uplink_label: 10G SFP+ trunk
+            vlan_bus: left
+            vlans: [10, 20, 30, 50, 80, 90, 100, 120]
+            entities:
+              state: sensor.agg_switch_state
+              cpu: sensor.agg_switch_cpu_utilization
+              mem: sensor.agg_switch_memory_utilization
+              temp: sensor.agg_switch_temperature
+              uptime: sensor.agg_switch_uptime
+          - id: edge1
+            name: Edge-Switch1
+            model: 16-Port PoE Switch
+            ip: 192.168.10.4
+            uplink_from: core
+            uplink_label: 10G SFP+ PoE
+            vlan_bus: right
+            vlans: [60, 80, 90]
+            entities:
+              state: sensor.edge_switch1_state
+              cpu: sensor.edge_switch1_cpu_utilization
+              mem: sensor.edge_switch1_memory_utilization
+              temp: sensor.edge_switch1_temperature
+              uptime: sensor.edge_switch1_uptime
+        aps:
+          - id: ap-main
+            name: AP-Main
+            model: Wi-Fi 7 Ceiling AP
+            ip: 192.168.10.8
+            vlans: [60, 70, 80, 100, 110]
+            entities:
+              state: sensor.ap_main_state
+              cpu: sensor.ap_main_cpu_utilization
+              mem: sensor.ap_main_memory_utilization
+              uptime: sensor.ap_main_uptime
+        vlans:
+          - id: 10
+            name: MGMT
+            color: "#3B82F6"
+            posture: Admin only
+            cidr: 192.168.10.0/24
+            lines:
+              - ["Gateway .1 · Switches .2–.7", ""]
+              - ["PVE-01 .20 · PVE-02 .21", ""]
+          - id: 20
+            name: SERVERS
+            color: "#14B8A6"
+            posture: Internal services
+            cidr: 192.168.20.0/24
+            lines:
+              - ["Home Assistant · DNS ×2", ".20.10–.20"]
+          - id: 50
+            name: STORAGE
+            color: "#6366F1"
+            posture: Storage & backup
+            cidr: 192.168.50.0/24
+            lines:
+              - ["NAS-01 (SMB / NFS)", ".50.15"]
+          - id: 60
+            name: TRUSTED
+            color: "#22C55E"
+            posture: Trusted clients
+            cidr: 192.168.60.0/24
+            ssid: Home-WiFi
+            ssid_clients_entity: sensor.wifi_home_clients
+            lines:
+              - ["Desktop-01 · Laptop-01 · Phones", ""]
+          - id: 80
+            name: IOT
+            color: "#F59E0B"
+            posture: Smart home
+            cidr: 192.168.80.0/24
+            ssid: IoT-WiFi
+            ssid_clients_entity: sensor.wifi_iot_clients
+            lines:
+              - ["Smart Plugs, Sensors, ESP", ""]
+          - id: 90
+            name: CAMERAS
+            color: "#EF4444"
+            posture: No internet
+            cidr: 192.168.90.0/24
+            lines:
+              - ["PoE IP Cameras · NVR-01", ".90.10"]
+          - id: 110
+            name: GUEST
+            color: "#64748B"
+            posture: Client isolated
+            cidr: 192.168.110.0/24
+            ssid: Guest-WiFi
+            ssid_clients_entity: sensor.wifi_guest_clients
+            lines:
+              - ["Visitor Devices · Internet only", ""]
+        ups_entities:
+          - id: ups-main
+            name: UPS-Main
+            status: sensor.ups_main_status
+            load: sensor.ups_main_load
+            battery: sensor.ups_main_battery_charge
+            runtime: sensor.ups_main_battery_runtime
+        hosts:
+          - id: pve-01
+            name: PVE-01
+            ip: 192.168.10.20
+            ping_entity: binary_sensor.ping_pve_01
+          - id: nas-01
+            name: NAS-01
+            ip: 192.168.50.15
+            ping_entity: binary_sensor.ping_nas_01
+
+      - type: custom:server-rack-card
+        title: Homelab Server Rack · 24U
+        subtitle: Live switch, UPS, power & ping telemetry
+        rack_u: 24
+        theme: dark
+        animate: true
+        show_labels: true
+        power:
+          label: Whole-Rack Power
+          watts_entity: sensor.rack_power
+          daily_kwh_entity: sensor.rack_energy_daily
+          monthly_kwh_entity: sensor.rack_energy_monthly
+        ups:
+          - id: ups-main
+            name: UPS-Main (1500VA)
+            model: Rackmount 2U Online UPS
+            entities:
+              status: sensor.ups_main_status
+              load: sensor.ups_main_load
+              battery: sensor.ups_main_battery_charge
+              runtime: sensor.ups_main_battery_runtime
+        switches:
+          - id: core
+            name: Core-Switch
+            u_label: U21
+            entities:
+              state: sensor.core_switch_state
+              cpu: sensor.core_switch_cpu_utilization
+              mem: sensor.core_switch_memory_utilization
+              temp: sensor.core_switch_temperature
+              uptime: sensor.core_switch_uptime
+          - id: agg
+            name: Agg-Switch
+            u_label: U20
+            entities:
+              state: sensor.agg_switch_state
+              cpu: sensor.agg_switch_cpu_utilization
+              mem: sensor.agg_switch_memory_utilization
+              temp: sensor.agg_switch_temperature
+              uptime: sensor.agg_switch_uptime
+          - id: edge1
+            name: Edge-Switch1
+            u_label: U18
+            entities:
+              state: sensor.edge_switch1_state
+              cpu: sensor.edge_switch1_cpu_utilization
+              mem: sensor.edge_switch1_memory_utilization
+              temp: sensor.edge_switch1_temperature
+              uptime: sensor.edge_switch1_uptime
+        units:
+          - top: 24
+            bot: 23
+            kind: router
+            label: Gateway Router
+            devs:
+              - id: gateway
+                name: Gateway Router
+                sub: OPNsense Firewall · 10G SFP+
+                ip: 192.168.10.1
+                vlan: VLAN 10
+                ping_entity: binary_sensor.ping_gateway
+          - top: 21
+            bot: 21
+            kind: switch-8
+            label: Core-Switch
+            devs:
+              - id: core
+                name: Core-Switch
+                sub: 8-Port 10G SFP+ Core
+                ip: 192.168.10.2
+                sw_id: core
+          - top: 20
+            bot: 20
+            kind: switch-24
+            label: Agg-Switch
+            devs:
+              - id: agg
+                name: Agg-Switch
+                sub: 24-Port Managed Switch
+                ip: 192.168.10.3
+                sw_id: agg
+          - top: 18
+            bot: 18
+            kind: switch-16
+            label: Edge-Switch1
+            devs:
+              - id: edge1
+                name: Edge-Switch1
+                sub: 16-Port PoE+ Switch
+                ip: 192.168.10.4
+                sw_id: edge1
+                etherlighting: true
+          - top: 17
+            bot: 16
+            kind: nas
+            label: NAS-01
+            devs:
+              - id: nas-01
+                name: NAS-01
+                sub: 7-Bay Storage Array · 10G
+                ip: 192.168.50.15
+                vlan: VLAN 50
+                ping_entity: binary_sensor.ping_nas_01
+          - top: 14
+            bot: 13
+            kind: server-2u
+            label: PVE-01
+            devs:
+              - id: pve-01
+                name: PVE-01
+                sub: Proxmox VE Primary Node
+                ip: 192.168.10.20
+                vlan: VLAN 10
+                ping_entity: binary_sensor.ping_pve_01
+          - top: 6
+            bot: 6
+            kind: pdu
+            label: Main PDU
+            devs: []
+          - top: 4
+            bot: 3
+            kind: ups-2u
+            label: UPS-Main
+            devs:
+              - id: ups-main
+                name: UPS-Main
+                sub: 1500VA Online UPS
+                ups_id: ups-main
